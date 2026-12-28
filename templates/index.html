@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>抖音去水印下载</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .fade-in { animation: fadeIn 0.3s ease-in; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .spinner { border: 3px solid rgba(255,255,255,0.2); border-top-color: #fff; border-radius: 50%; width: 20px; height: 20px; animation: spin 0.6s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen flex flex-col items-center">
+
+  <div class="w-full max-w-6xl px-4 py-10">
+    <h1 class="text-3xl font-bold text-center mb-2">🎬 抖音 / 小红书 去水印下载</h1>
+    <p class="text-gray-400 text-center text-sm mb-8">粘贴抖音或小红书分享链接，自动识别并下载无水印视频</p>
+
+    <div class="flex gap-6 items-start">
+    <!-- 左：下载区 -->
+    <div class="flex-1 min-w-0">
+
+    <!-- 保存目录设置 -->
+    <div class="mb-4 flex items-center gap-2">
+      <label class="text-sm text-gray-400 whitespace-nowrap">保存到</label>
+      <input
+        id="saveDirInput"
+        type="text"
+        placeholder="~/Downloads"
+        class="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-pink-500 transition placeholder-gray-600 font-mono"
+      />
+      <button onclick="saveDir()" class="text-sm bg-gray-700 hover:bg-gray-600 px-3 py-2 rounded-lg transition">确定</button>
+    </div>
+
+    <!-- 输入区 -->
+    <div class="flex gap-2">
+      <input
+        id="urlInput"
+        type="text"
+        placeholder="粘贴抖音或小红书分享链接，如 https://v.douyin.com/xxx 或 https://www.xiaohongshu.com/explore/xxx"
+        class="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-pink-500 transition placeholder-gray-500"
+        onpaste="setTimeout(parseVideo, 100)"
+      />
+      <button
+        id="parseBtn"
+        onclick="parseVideo()"
+        class="bg-pink-600 hover:bg-pink-500 disabled:bg-gray-700 disabled:text-gray-500 text-white font-semibold px-6 py-3 rounded-lg transition whitespace-nowrap"
+      >
+        解析并下载
+      </button>
+    </div>
+
+    <!-- 加载 -->
+    <div id="loading" class="hidden mt-6 text-gray-400">
+      <div class="flex items-center justify-center gap-3">
+        <div class="spinner"></div>
+        <span id="loadingText">正在解析并下载...</span>
+      </div>
+      <!-- 下载进度 -->
+      <div id="progressWrap" class="hidden mt-4">
+        <div class="w-full bg-gray-800 rounded-full h-2 overflow-hidden">
+          <div id="progressBar" class="bg-pink-500 h-2 rounded-full" style="width: 0%"></div>
+        </div>
+        <div id="progressText" class="text-center text-sm mt-2"></div>
+      </div>
+    </div>
+
+    <!-- 错误 -->
+    <div id="error" class="hidden mt-4 bg-red-900/40 border border-red-700 text-red-300 rounded-lg px-4 py-3 text-sm"></div>
+
+    <!-- 结果 -->
+    <div id="result" class="hidden mt-6 fade-in">
+      <video id="videoPlayer" controls class="w-full rounded-lg bg-black max-h-[60vh]"></video>
+
+      <div class="mt-4 bg-gray-800/60 rounded-lg p-4 space-y-2">
+        <h2 id="videoTitle" class="font-semibold text-base leading-snug"></h2>
+        <div class="flex items-center gap-3 text-sm text-gray-400">
+          <span id="videoAuthor"></span>
+          <span id="videoDuration"></span>
+        </div>
+        <div id="videoStats" class="flex gap-4 text-xs text-gray-500"></div>
+      </div>
+
+      <!-- 保存路径 -->
+      <div class="mt-4 bg-green-900/30 border border-green-700/50 rounded-lg p-4">
+        <div class="flex items-center gap-2 text-green-300 text-sm font-semibold mb-1">
+          <span>✅</span> 已保存
+        </div>
+        <p id="savePath" class="text-green-200/80 text-sm font-mono break-all"></p>
+        <div class="flex items-center gap-4 mt-2 text-sm">
+          <span id="fileSize" class="text-green-300/70"></span>
+          <button onclick="openInFinder()" class="text-pink-400 hover:text-pink-300 underline">在 Finder 中显示</button>
+        </div>
+      </div>
+    </div>
+    </div><!-- /左：下载区 -->
+
+    <!-- 右：历史记录 -->
+    <div class="w-80 flex-shrink-0">
+      <div class="bg-gray-900/60 border border-gray-800 rounded-xl p-4 sticky top-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-semibold text-sm text-gray-200">📋 下载历史</h3>
+          <button onclick="loadHistory()" class="text-xs text-gray-500 hover:text-gray-300">刷新</button>
+        </div>
+        <div id="historyList" class="space-y-2 max-h-[70vh] overflow-y-auto">
+          <p class="text-gray-600 text-xs text-center py-6">暂无下载记录</p>
+        </div>
+      </div>
+    </div>
+
+    </div><!-- /两栏 -->
+  </div>
+
+  <footer class="mt-auto py-4 text-gray-600 text-xs">仅供个人学习使用，请尊重原创版权</footer>
+
+<script>
+let lastSavePath = '';
+let progressTimer = null;
+let lastPoll = null;  // 上一次轮询到的已下载字节数和时间，用来算速度
+
+// 页面加载时获取保存目录 + 加载历史
+(async () => {
+  try {
+    const resp = await fetch('/api/save_dir');
+    const data = await resp.json();
+    document.getElementById('saveDirInput').value = data.save_dir;
+  } catch {}
+  loadHistory();
+})();
+
+async function saveDir() {
+  const dir = document.getElementById('saveDirInput').value.trim();
+  if (!dir) return;
+  const resp = await fetch('/api/save_dir', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({save_dir: dir}),
+  });
+  const data = await resp.json();
+  if (!data.success) alert(data.error);
+}
+
+async function parseVideo() {
+  const url = document.getElementById('urlInput').value.trim();
+  if (!url) return;
+
+  const btn = document.getElementById('parseBtn');
+  const loading = document.getElementById('loading');
+  const errorEl = document.getElementById('error');
+  const result = document.getElementById('result');
+
+  btn.disabled = true;
+  loading.classList.remove('hidden');
+  errorEl.classList.add('hidden');
+  result.classList.add('hidden');
+  document.getElementById('loadingText').textContent = '正在解析并下载...';
+  document.getElementById('progressWrap').classList.add('hidden');
+  lastPoll = null;
+  progressTimer = setInterval(pollProgress, 500);
+
+  try {
+    const saveDir = document.getElementById('saveDirInput').value.trim() || '~/Downloads';
+    const resp = await fetch('/api/parse', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({url, save_dir: saveDir}),
+    });
+    const json = await resp.json();
+    if (!json.success) throw new Error(json.error || '解析失败');
+
+    const d = json.data;
+    document.getElementById('videoPlayer').src = '/api/video/' + d.aweme_id;
+    document.getElementById('videoTitle').textContent = d.title || '无标题';
+    document.getElementById('videoAuthor').textContent = d.author || '未知作者';
+    document.getElementById('videoDuration').textContent = d.duration ? Math.round(d.duration / 1000) + '秒' : '';
+
+    const stats = d.statistics || {};
+    const parts = [];
+    if (stats.play_count) parts.push('▶ ' + fmtNum(stats.play_count));
+    if (stats.digg_count) parts.push('❤ ' + fmtNum(stats.digg_count));
+    if (stats.comment_count) parts.push('💬 ' + fmtNum(stats.comment_count));
+    document.getElementById('videoStats').textContent = parts.join('  ');
+
+    document.getElementById('savePath').textContent = d.save_path;
+    document.getElementById('fileSize').textContent = fmtSize(d.file_size);
+    lastSavePath = d.save_path;
+
+    result.classList.remove('hidden');
+    loadHistory();  // 下载成功后刷新历史
+  } catch (e) {
+    errorEl.textContent = e.message;
+    errorEl.classList.remove('hidden');
+  } finally {
+    clearInterval(progressTimer);
+    btn.disabled = false;
+    loading.classList.add('hidden');
+  }
+}
+
+async function pollProgress() {
+  try {
+    const resp = await fetch('/api/progress');
+    const p = await resp.json();
+    if (p.stage !== 'downloading') return;
+    document.getElementById('loadingText').textContent = '正在下载...';
+    document.getElementById('progressWrap').classList.remove('hidden');
+
+    const now = Date.now();
+    let speed = 0;
+    if (lastPoll) {
+      const inst = (p.received - lastPoll.received) / ((now - lastPoll.time) / 1000);
+      speed = lastPoll.speed * 0.5 + inst * 0.5;
+    }
+    lastPoll = {received: p.received, time: now, speed};
+
+    let text = p.total ? `${fmtSize(p.received)} / ${fmtSize(p.total)}` : fmtSize(p.received);
+    if (speed > 0) text += `，${fmtSize(speed)}/s`;
+    document.getElementById('progressText').textContent = text;
+    // 服务器没给总大小时进度条留空，只靠文字显示已下载大小
+    document.getElementById('progressBar').style.width = p.total ? Math.min(100, p.received / p.total * 100).toFixed(1) + '%' : '0%';
+  } catch {}
+}
+
+async function openInFinder() {
+  if (!lastSavePath) return;
+  await fetch('/api/open', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({path: lastSavePath}),
+  });
+}
+
+async function openPath(path) {
+  await fetch('/api/open', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({path: path}),
+  });
+}
+
+function playHistory(savePath, title) {
+  const player = document.getElementById('videoPlayer');
+  const result = document.getElementById('result');
+  player.src = '/api/play?path=' + encodeURIComponent(savePath);
+  document.getElementById('videoTitle').textContent = title || '无标题';
+  document.getElementById('videoAuthor').textContent = '';
+  document.getElementById('videoDuration').textContent = '';
+  document.getElementById('videoStats').textContent = '';
+  document.getElementById('savePath').textContent = savePath;
+  lastSavePath = savePath;
+  document.getElementById('result').classList.remove('hidden');
+  result.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+  player.play().catch(() => {});
+}
+
+async function loadHistory() {
+  try {
+    const resp = await fetch('/api/history');
+    const data = await resp.json();
+    const list = document.getElementById('historyList');
+    const items = data.history || [];
+    if (!items.length) {
+      list.innerHTML = '<p class="text-gray-600 text-xs text-center py-6">暂无下载记录</p>';
+      return;
+    }
+    list.innerHTML = items.map(it => {
+      const platformTag = it.platform === 'xhs'
+        ? '<span class="text-red-400">小红书</span>'
+        : '<span class="text-pink-400">抖音</span>';
+      const wmTag = it.no_watermark ? '' : '<span class="text-yellow-500/70">有水印</span>';
+      return `
+        <div class="bg-gray-800/60 hover:bg-gray-800 rounded-lg p-3 transition cursor-default">
+          <div class="text-sm text-gray-200 leading-snug mb-1 line-clamp-2">${escapeHtml(it.title)}</div>
+          <div class="flex items-center gap-2 text-xs text-gray-500 mb-2">
+            ${platformTag} ${wmTag} <span>·</span> <span>${fmtSize(it.file_size)}</span>
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-gray-600">${it.time}</span>
+            <div class="flex items-center gap-3">
+              <button onclick="playHistory('${escapeAttr(it.save_path)}','${escapeAttr(it.title)}')" class="text-green-400 hover:text-green-300">▶ 播放</button>
+              <button onclick="openPath('${escapeAttr(it.save_path)}')" class="text-pink-400 hover:text-pink-300">📁 Finder</button>
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+  } catch {}
+}
+
+function escapeHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s || '';
+  return d.innerHTML;
+}
+function escapeAttr(s) {
+  return (s || '').replace(/'/g, "\\'");
+}
+
+function fmtNum(n) {
+  if (n >= 10000) return (n / 10000).toFixed(1) + 'w';
+  if (n >= 1000) return (n / 1000).toFixed(1) + 'k';
+  return String(n);
+}
+
+function fmtSize(bytes) {
+  if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' MB';
+  if (bytes >= 1024) return (bytes / 1024).toFixed(0) + ' KB';
+  return bytes + ' B';
+}
+</script>
+</body>
+</html>
