@@ -6,7 +6,6 @@
 
 import json
 import logging
-import os
 import re
 import subprocess
 import sys
@@ -467,7 +466,8 @@ async def open_in_finder(body: dict):
     path = body.get("path", "")
     if not path or not Path(path).exists():
         return {"success": False, "error": "文件不存在"}
-    os.system(f'open -R "{path}"')
+    # 路径原样作为一个参数传入，不能拼进 shell 命令串，否则文件名里的 $(...) 会被执行
+    subprocess.run(["open", "-R", path])
     return {"success": True}
 
 
